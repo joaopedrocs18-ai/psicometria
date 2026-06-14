@@ -1,0 +1,409 @@
+# ==================================================
+
+# TRABALHO FINAL - PSICOMETRIA
+
+# FIDEDIGNIDADE, EFA, CFA, TRI E SEM
+
+# ==================================================
+
+# ==================================================
+
+# PACOTES
+
+# ==================================================
+
+install.packages(c(
+"readxl",
+"tidyverse",
+"psych",
+"GPArotation",
+"lavaan",
+"semTools",
+"mirt",
+"skimr"
+))
+
+library(readxl)
+library(tidyverse)
+library(psych)
+library(GPArotation)
+library(lavaan)
+library(semTools)
+library(mirt)
+library(skimr)
+
+# ==================================================
+
+# IMPORTAÇÃO DOS DADOS
+
+# ==================================================
+
+dados_xlsx <- read_excel("dados.xlsx.xlsx")
+
+# Estrutura da base
+
+str(dados_xlsx)
+
+# Nomes das variáveis
+
+names(dados_xlsx)
+
+# Resumo geral
+
+skim(dados_xlsx)
+
+# ==================================================
+
+# ESTATÍSTICAS DESCRITIVAS
+
+# ==================================================
+
+summary(dados_xlsx$Idade)
+
+mean(dados_xlsx$Idade, na.rm = TRUE)
+sd(dados_xlsx$Idade, na.rm = TRUE)
+
+min(dados_xlsx$Idade, na.rm = TRUE)
+max(dados_xlsx$Idade, na.rm = TRUE)
+
+# Frequência de gênero
+
+table(dados_xlsx$Gênero)
+
+prop.table(
+table(dados_xlsx$Gênero)
+) * 100
+
+# Frequência de escolaridade
+
+table(dados_xlsx$Escolaridade)
+
+prop.table(
+table(dados_xlsx$Escolaridade)
+) * 100
+
+# ==================================================
+
+# ESCALA ICER
+
+# ==================================================
+
+icer <- dados_xlsx %>%
+select(starts_with("ICER_"))
+
+icer <- data.frame(
+lapply(
+icer,
+function(x) as.numeric(as.character(x))
+)
+)
+
+# ==================================================
+
+# VERIFICAÇÃO DOS DADOS
+
+# ==================================================
+
+str(icer)
+
+summary(icer)
+
+colSums(is.na(icer))
+
+# ==================================================
+
+# KMO E BARTLETT
+
+# ==================================================
+
+KMO(cor(icer))
+
+cortest.bartlett(
+cor(icer),
+n = nrow(icer)
+)
+
+# ==================================================
+
+# ANÁLISE PARALELA
+
+# ==================================================
+
+fa.parallel(
+icer,
+fa = "fa",
+fm = "ml"
+)
+
+# ==================================================
+
+# EFA - 4 FATORES
+
+# ==================================================
+
+efa4 <- fa(
+icer,
+nfactors = 4,
+rotate = "oblimin",
+fm = "ml"
+)
+
+print(
+efa4,
+cut = .30,
+sort = TRUE
+)
+
+efa4
+
+# Variância explicada
+
+efa4$Vaccounted
+
+# ==================================================
+
+# FIDEDIGNIDADE
+
+# ==================================================
+
+alpha_total <- alpha(icer)
+
+alpha_total
+
+alpha_total$total
+
+# ==================================================
+
+# ÔMEGA
+
+# ==================================================
+
+omega_total <- omega(
+icer,
+nfactors = 4
+)
+
+omega_total
+
+# ==================================================
+
+# TRI
+
+# ==================================================
+
+modelo_tri <- mirt(
+icer,
+1
+)
+
+summary(modelo_tri)
+
+coef(
+modelo_tri,
+IRTpars = TRUE
+)
+
+# Curvas características dos itens
+
+plot(
+modelo_tri,
+type = "trace"
+)
+
+# Informação dos itens
+
+plot(
+modelo_tri,
+type = "info"
+)
+
+# Informação do teste
+
+plot(
+modelo_tri,
+type = "infotrace"
+)
+
+# ==================================================
+
+# CFA
+
+# ==================================================
+
+# AJUSTAR APÓS VER A EFA
+
+modelo_cfa <- '
+
+F1 =~ ICER_1 + ICER_2 + ICER_3 + ICER_4
+F2 =~ ICER_5 + ICER_6 + ICER_7 + ICER_8
+F3 =~ ICER_9 + ICER_10 + ICER_11 + ICER_12
+F4 =~ ICER_13 + ICER_14 + ICER_15 + ICER_16
+
+'
+
+fit_cfa <- cfa(
+modelo_cfa,
+data = dados_xlsx,
+estimator = "MLR"
+)
+
+summary(
+fit_cfa,
+fit.measures = TRUE,
+standardized = TRUE
+)
+
+fitMeasures(
+fit_cfa,
+c(
+"chisq",
+"df",
+"cfi",
+"tli",
+"rmsea",
+"srmr"
+)
+)
+
+# ==================================================
+
+# CONFIABILIDADE CFA
+
+# ==================================================
+
+reliability(fit_cfa)
+
+compRelSEM(fit_cfa)
+
+# ==================================================
+
+# ESCALA AF
+
+# ==================================================
+
+af <- dados_xlsx %>%
+select(starts_with("AF_"))
+
+af <- data.frame(
+lapply(
+af,
+function(x) as.numeric(as.character(x))
+)
+)
+
+# ==================================================
+
+# FIDEDIGNIDADE AF
+
+# ==================================================
+
+alpha(af)
+
+omega(af)
+
+# ==================================================
+
+# DIMENSIONALIDADE AF
+
+# ==================================================
+
+fa.parallel(
+af,
+fa = "fa",
+fm = "ml"
+)
+
+# ==================================================
+
+# EFA AF
+
+# ==================================================
+
+efa_af <- fa(
+af,
+nfactors = 4,
+rotate = "oblimin",
+fm = "ml"
+)
+
+print(
+efa_af,
+cut = .30,
+sort = TRUE
+)
+
+# ==================================================
+
+# SEM
+
+# ==================================================
+
+modelo_sem <- '
+
+ICER =~ ICER_1 + ICER_2 + ICER_3 + ICER_4
+
+AF =~ AF_1 + AF_2 + AF_3 + AF_4
+
+AF ~ ICER
+
+'
+
+fit_sem <- sem(
+modelo_sem,
+data = dados_xlsx,
+estimator = "MLR"
+)
+
+summary(
+fit_sem,
+fit.measures = TRUE,
+standardized = TRUE,
+rsquare = TRUE
+)
+
+fitMeasures(
+fit_sem,
+c(
+"cfi",
+"tli",
+"rmsea",
+"srmr"
+)
+)
+
+# ==================================================
+
+# EXPORTAR RESULTADOS
+
+# ==================================================
+
+sink("Resultados_Psicometria.txt")
+
+cat("========== ALPHA ==========\n")
+print(alpha_total)
+
+cat("\n========== EFA ==========\n")
+print(efa4)
+
+cat("\n========== CFA ==========\n")
+summary(
+fit_cfa,
+fit.measures = TRUE,
+standardized = TRUE
+)
+
+cat("\n========== SEM ==========\n")
+summary(
+fit_sem,
+fit.measures = TRUE,
+standardized = TRUE
+)
+
+sink()
+
+print(efa4, cut = .30, sort = TRUE)
+# ==================================================
+
+# FIM
+
+# ==================================================
